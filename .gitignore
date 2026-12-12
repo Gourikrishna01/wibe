@@ -1,0 +1,9 @@
+node_modules
+dist
+uploads
+*.log
+
+# Environment files — keep .env.example
+.env
+.env.*
+!.env.example
