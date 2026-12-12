@@ -12,10 +12,11 @@ dist
 dist-ssr
 *.local
 
-# Environment files — keep .env.example
+# Environment files — keep .env.example and non-secret .env.production
 .env
 .env.*
 !.env.example
+!.env.production
 
 # Editor directories and files
 .vscode/*

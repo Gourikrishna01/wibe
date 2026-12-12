@@ -34,7 +34,7 @@ export const httpClient = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 15_000,
+  timeout: 45_000,
 })
 
 httpClient.interceptors.request.use((config) => {
