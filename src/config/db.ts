@@ -93,6 +93,20 @@ export function resolveDbSslConfig(options: {
   return undefined
 }
 
+export function isDbConfigured(): boolean {
+  if (env.databaseUrl) {
+    return !env.databaseUrl.includes('YOUR_POSTGRES_PASSWORD')
+  }
+
+  return Boolean(
+    env.db.host &&
+      env.db.user &&
+      env.db.name &&
+      env.db.password &&
+      env.db.password !== 'YOUR_POSTGRES_PASSWORD',
+  )
+}
+
 function assertDbConfigured(): void {
   if (env.databaseUrl) {
     if (env.databaseUrl.includes('YOUR_POSTGRES_PASSWORD')) {
@@ -102,11 +116,17 @@ function assertDbConfigured(): void {
   }
 
   if (!env.db.host || !env.db.user || !env.db.name) {
-    throw new DbConfigError('Database host, user, and name must be configured in .env')
+    throw new DbConfigError(
+      'Database is not configured. Set DATABASE_URL or DB_HOST, DB_USER, DB_PASSWORD, and DB_NAME.',
+    )
   }
 
   if (!env.db.password || env.db.password === 'YOUR_POSTGRES_PASSWORD') {
-    throw new DbConfigError('DB_PASSWORD is not configured in server/.env')
+    throw new DbConfigError(
+      env.nodeEnv === 'production'
+        ? 'Database is not configured. Set DATABASE_URL in your deployment environment variables.'
+        : 'DB_PASSWORD is not configured in server/.env (or set DATABASE_URL).',
+    )
   }
 }
 
@@ -124,7 +144,7 @@ export function buildPoolConfig(): PoolConfig {
       ssl,
       max: env.db.poolMax,
       idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 10_000,
+      connectionTimeoutMillis: 15_000,
     }
   }
 

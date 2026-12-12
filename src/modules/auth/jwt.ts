@@ -26,7 +26,7 @@ const PLACEHOLDER_JWT_SECRET = 'replace-with-a-long-random-secret'
 
 function getJwtSecret(): string {
   if (!env.jwtSecret) {
-    throw new AuthConfigError('JWT_SECRET is not configured in server/.env')
+    throw new AuthConfigError('JWT_SECRET is not configured in environment variables')
   }
   if (
     env.nodeEnv === 'production' &&

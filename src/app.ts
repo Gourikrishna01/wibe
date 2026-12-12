@@ -16,6 +16,12 @@ export function parseAllowedOrigins(rawOrigin: string): string[] {
 
 const allowedOrigins = parseAllowedOrigins(env.clientOrigin)
 
+if (env.nodeEnv === 'production' && allowedOrigins.length === 0) {
+  console.warn(
+    '[cors] Warning: CLIENT_ORIGIN is not set in production; browser requests from external origins will be rejected.',
+  )
+}
+
 export const app = express()
 
 app.disable('x-powered-by')
@@ -60,6 +66,14 @@ app.use(
     },
   }),
 )
+app.get('/', (_req, res) => {
+  res.json({
+    status: 'ok',
+    service: 'wibesocial-server',
+    health: '/api/health',
+    dbHealth: '/api/health/db',
+  })
+})
 app.use('/api', apiRateLimiter, apiRouter)
 app.use(notFound)
 app.use(errorHandler)

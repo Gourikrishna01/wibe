@@ -1,15 +1,37 @@
 import http from 'node:http'
 import { app } from './app'
-import { closeDbPool } from './config/db'
+import { closeDbPool, isDbConfigured, sanitizeDbError } from './config/db'
 import { env } from './config/env'
+import { runMigrations } from './db/migrate'
 import { initChatSocket } from './modules/messaging/chat.socket'
 
 const server = http.createServer(app)
 const io = initChatSocket(server)
 
-server.listen(env.port, () => {
-  console.log(`Server listening on port ${env.port} (${env.nodeEnv})`)
-})
+async function startServer(): Promise<void> {
+  if (isDbConfigured()) {
+    try {
+      await runMigrations()
+    } catch (err) {
+      const safe = sanitizeDbError(err)
+      console.error(
+        safe.code
+          ? `[startup] Automatic migration failed (${safe.code}): ${safe.message}`
+          : `[startup] Automatic migration failed: ${safe.message}`,
+      )
+    }
+  } else {
+    console.warn(
+      '[startup] Database is not configured yet (set DATABASE_URL); skipping automatic migrations.',
+    )
+  }
+
+  server.listen(env.port, () => {
+    console.log(`Server listening on port ${env.port} (${env.nodeEnv})`)
+  })
+}
+
+void startServer()
 
 let shuttingDown = false
 

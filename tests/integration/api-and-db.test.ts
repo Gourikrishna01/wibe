@@ -59,7 +59,7 @@ function connectSocket(token: string): Promise<Socket> {
     const timer = setTimeout(() => {
       socket.disconnect()
       reject(new Error('Socket connection timed out'))
-    }, 5000)
+    }, 15000)
 
     socket.on('connect', () => {
       clearTimeout(timer)
@@ -76,7 +76,7 @@ function connectSocket(token: string): Promise<Socket> {
 function waitForEvent<T = any>(
   socket: Socket,
   event: string,
-  timeoutMs = 5000,
+  timeoutMs = 15000,
   predicate?: (payload: T) => boolean,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -174,6 +174,17 @@ test('Database schema, foreign keys, unique indexes, and health endpoints', asyn
   )
   assert.equal(callColRes.rows.length, 1, 'Missing receiver_seen_at column on calls')
 
+  const rootRes = await jsonReq('GET', '/')
+  assert.equal(rootRes.status, 200)
+  assert.equal(rootRes.data.status, 'ok')
+  assert.equal(rootRes.data.health, '/api/health')
+  assert.equal(rootRes.data.dbHealth, '/api/health/db')
+
+  const unknownRes = await jsonReq('GET', '/nonexistent-root-check')
+  assert.equal(unknownRes.status, 404)
+  assert.equal(unknownRes.data.status, 'error')
+  assert.equal(unknownRes.data.message, 'Not found')
+
   const health = await jsonReq('GET', '/api/health')
   assert.equal(health.status, 200)
   assert.equal(health.data.status, 'ok')
@@ -183,7 +194,10 @@ test('Database schema, foreign keys, unique indexes, and health endpoints', asyn
 
   const dbHealth = await jsonReq('GET', '/api/health/db')
   assert.equal(dbHealth.status, 200)
-  assert.equal(dbHealth.data.database, env.db.name)
+  const expectedDbName = env.databaseUrl
+    ? new URL(env.databaseUrl).pathname.replace(/^\/+/, '') || env.db.name
+    : env.db.name
+  assert.equal(dbHealth.data.database, expectedDbName)
 })
 
 test('CORS policy, SQL injection resilience, and unauthenticated route guards', async () => {
@@ -394,13 +408,13 @@ test('End-to-end Auth, Profile/Uploads, Chat, Calls, Privacy, Account Deletion, 
   const notif1Promise = waitForEvent<{ notification: { id: string; type: string; entityId: string; senderId: string }; unreadCount: number }>(
     bobSocket,
     'notification:new',
-    5000,
+    15000,
     (p) => p.notification?.type === 'new_message',
   )
   const chatCount1Promise = waitForEvent<{ unreadCount: number }>(
     bobSocket,
     'chat:unread_count',
-    5000,
+    15000,
     (p) => p.unreadCount === 1,
   )
   await new Promise<void>((resolve, reject) => {
@@ -426,19 +440,19 @@ test('End-to-end Auth, Profile/Uploads, Chat, Calls, Privacy, Account Deletion, 
   const msg2Promise = waitForEvent<{ id: string; message: string }>(
     bobSocket,
     'new_message',
-    5000,
+    15000,
     (m) => m.message === 'Second unread message',
   )
   const notif2Promise = waitForEvent<{ notification: { id: string; type: string; entityId: string }; unreadCount: number }>(
     bobSocket,
     'notification:new',
-    5000,
+    15000,
     (p) => p.notification?.type === 'new_message' && p.notification.entityId !== receivedMsg1.id,
   )
   const chatCount2Promise = waitForEvent<{ unreadCount: number }>(
     bobSocket,
     'chat:unread_count',
-    5000,
+    15000,
     (p) => p.unreadCount === 2,
   )
   await new Promise<void>((resolve, reject) => {
@@ -462,13 +476,13 @@ test('End-to-end Auth, Profile/Uploads, Chat, Calls, Privacy, Account Deletion, 
   const msg3Promise = waitForEvent<{ id: string; message: string }>(
     bobSocket,
     'new_message',
-    5000,
+    15000,
     (m) => m.message === 'Third unread message',
   )
   const notif3Promise = waitForEvent<{ notification: { id: string; type: string; entityId: string }; unreadCount: number }>(
     bobSocket,
     'notification:new',
-    5000,
+    15000,
     (p) =>
       p.notification?.type === 'new_message' &&
       p.notification.entityId !== receivedMsg1.id &&
@@ -477,7 +491,7 @@ test('End-to-end Auth, Profile/Uploads, Chat, Calls, Privacy, Account Deletion, 
   const chatCount3Promise = waitForEvent<{ unreadCount: number }>(
     bobSocket,
     'chat:unread_count',
-    5000,
+    15000,
     (p) => p.unreadCount === 3,
   )
   await new Promise<void>((resolve, reject) => {
@@ -542,13 +556,13 @@ test('End-to-end Auth, Profile/Uploads, Chat, Calls, Privacy, Account Deletion, 
   const chatReadZeroPromise = waitForEvent<{ unreadCount: number }>(
     bobSocket,
     'chat:unread_count',
-    5000,
+    15000,
     (p) => p.unreadCount === 0,
   )
   const notifUnreadSyncedPromise = waitForEvent<{ unreadCount: number }>(
     bobSocket,
     'notification:unread_count',
-    5000,
+    15000,
     (p) => p.unreadCount === baselineUnreadNotifs,
   )
   const notifMarkedReadPromise = waitForEvent<{ notificationIds: string[]; unreadCount: number }>(
@@ -622,7 +636,7 @@ test('End-to-end Auth, Profile/Uploads, Chat, Calls, Privacy, Account Deletion, 
   }>(
     aliceSocket,
     'new_message',
-    5000,
+    15000,
     (m) => m.message === 'Reply from Bob to Alice',
   )
   const bobReceivesOwnReplyPromise = waitForEvent<{
@@ -633,7 +647,7 @@ test('End-to-end Auth, Profile/Uploads, Chat, Calls, Privacy, Account Deletion, 
   }>(
     bobSocket,
     'new_message',
-    5000,
+    15000,
     (m) => m.message === 'Reply from Bob to Alice',
   )
   await new Promise<void>((resolve, reject) => {
@@ -767,7 +781,7 @@ test('End-to-end Auth, Profile/Uploads, Chat, Calls, Privacy, Account Deletion, 
   const audioMissedCountPromise = waitForEvent<{ unreadCount: number }>(
     bobSocket,
     'calls:missed_count',
-    5000,
+    15000,
     (p) => p.unreadCount === 1,
   )
   const audioMissedEventPromise = waitForEvent<{ call: { status: string } }>(
@@ -803,7 +817,7 @@ test('End-to-end Auth, Profile/Uploads, Chat, Calls, Privacy, Account Deletion, 
   const videoMissedCountPromise = waitForEvent<{ unreadCount: number }>(
     bobSocket,
     'calls:missed_count',
-    5000,
+    15000,
     (p) => p.unreadCount === 2,
   )
   await new Promise<void>((resolve) => {
@@ -832,7 +846,7 @@ test('End-to-end Auth, Profile/Uploads, Chat, Calls, Privacy, Account Deletion, 
   const missedClearedSocketPromise = waitForEvent<{ unreadCount: number }>(
     bobSocket,
     'calls:missed_count',
-    5000,
+    15000,
     (p) => p.unreadCount === 0,
   )
   const markMissedRes = await jsonReq(

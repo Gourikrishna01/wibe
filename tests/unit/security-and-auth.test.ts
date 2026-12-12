@@ -7,6 +7,7 @@ import { parseAllowedOrigins } from '../../src/app'
 import {
   buildPoolConfig,
   DbConfigError,
+  isDbConfigured,
   resolveDbSslConfig,
   sanitizeDbError,
 } from '../../src/config/db'
@@ -252,6 +253,29 @@ test('resolveDbSslConfig and buildPoolConfig handle Neon DATABASE_URL and local 
     env.databaseUrl = origUrl
     env.db.sslMode = origSsl
     env.nodeEnv = origEnv
+  }
+})
+
+test('isDbConfigured handles DATABASE_URL and local credentials safely', () => {
+  const origUrl = env.databaseUrl
+  const origPw = env.db.password
+  try {
+    env.databaseUrl = 'postgresql://user:pass@ep-demo.neon.tech/neondb?sslmode=require'
+    env.db.password = ''
+    assert.equal(isDbConfigured(), true)
+
+    env.databaseUrl = 'postgresql://user:YOUR_POSTGRES_PASSWORD@localhost:5432/wibe_social_db'
+    assert.equal(isDbConfigured(), false)
+
+    env.databaseUrl = ''
+    env.db.password = ''
+    assert.equal(isDbConfigured(), false)
+
+    env.db.password = 'real-local-pw'
+    assert.equal(isDbConfigured(), true)
+  } finally {
+    env.databaseUrl = origUrl
+    env.db.password = origPw
   }
 })
 
